@@ -24,4 +24,10 @@ function gemello(url, base) {
   return a === `www.${b}` || b === `www.${a}`;
 }
 
-module.exports = { normalizeUrl, gemello };
+// Pagina che l'app apre all'avvio e con "Pagina iniziale": /hub, il pannello di Genio (o l'accesso se non si è dentro).
+// "/" sui Genio con la presentazione (es. www.genio.nexus) mostra la pagina pubblica, come se l'indirizzo non fosse cambiato.
+// Come l'app per i tablet Android e quella per iPhone e iPad.
+const HUB = '/hub';
+const paginaIniziale = (base) => (base ? `${base}${HUB}` : null);
+
+module.exports = { normalizeUrl, gemello, paginaIniziale };

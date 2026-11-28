@@ -1,7 +1,7 @@
 // Prove dell'indirizzo dell'app per computer: node --test test/
 const test = require('node:test');
 const assert = require('node:assert');
-const { normalizeUrl, gemello } = require('../indirizzo');
+const { normalizeUrl, gemello, paginaIniziale } = require('../indirizzo');
 
 test('tiene solo https://host', () => {
   assert.equal(normalizeUrl('genio.nexus/hub'), 'https://genio.nexus');
@@ -26,4 +26,11 @@ test('stesso Genio con o senza www', () => {
   assert.ok(!gemello('https://www.genio.example.it:8443/', 'https://genio.example.it'));
   assert.ok(!gemello('https://login.microsoftonline.com/', 'https://genio.example.it'));
   assert.ok(!gemello('https://www.genio.example.it/', null));
+});
+
+// Cambia indirizzo con https://www.genio.nexus/hub apriva "/" e mostrava la presentazione (Mac, 28/11)
+test('si apre sempre su /hub, mai sulla presentazione', () => {
+  assert.equal(paginaIniziale(normalizeUrl('https://www.genio.nexus/hub')), 'https://www.genio.nexus/hub');
+  assert.equal(paginaIniziale(normalizeUrl('www.genio.nexus')), 'https://www.genio.nexus/hub');
+  assert.equal(paginaIniziale(null), null);
 });

@@ -28,7 +28,7 @@ function writeConfig(patch) {
   try { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(next, null, 2)); } catch {}
   return next;
 }
-const { normalizeUrl, gemello } = require('./indirizzo');
+const { normalizeUrl, gemello, paginaIniziale } = require('./indirizzo');
 const baseUrl = () => normalizeUrl(readConfig().url);
 const sameSite = (url) => { try { return new URL(url).origin === baseUrl(); } catch { return false; } };
 // il sito rimanda alla versione con (o senza) "www." (es. genio.nexus -> www.genio.nexus): è lo stesso Genio,
@@ -59,7 +59,7 @@ function page(name, query = {}) {
 function openSite(target) {
   const base = baseUrl();
   if (!base) return page('indirizzo.html', { primo: '1' });
-  win.loadURL(target || `${base}/`);
+  win.loadURL(target || paginaIniziale(base)); // sempre il pannello (o l'accesso), mai la presentazione
 }
 
 function createWindow() {

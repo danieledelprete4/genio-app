@@ -28,7 +28,7 @@ function writeConfig(patch) {
   try { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(next, null, 2)); } catch {}
   return next;
 }
-const { normalizeUrl, gemello, paginaIniziale } = require('./indirizzo');
+const { normalizeUrl, gemello, percorso, paginaIniziale } = require('./indirizzo');
 const baseUrl = () => normalizeUrl(readConfig().url);
 const sameSite = (url) => { try { return new URL(url).origin === baseUrl(); } catch { return false; } };
 // il sito rimanda alla versione con (o senza) "www." (es. genio.nexus -> www.genio.nexus): è lo stesso Genio,
@@ -59,7 +59,7 @@ function page(name, query = {}) {
 function openSite(target) {
   const base = baseUrl();
   if (!base) return page('indirizzo.html', { primo: '1' });
-  win.loadURL(target || paginaIniziale(base)); // sempre il pannello (o l'accesso), mai la presentazione
+  win.loadURL(target || paginaIniziale(base, readConfig().path)); // la pagina scelta, o il pannello: mai la presentazione
 }
 
 function createWindow() {
@@ -161,7 +161,8 @@ function handleDeepLink(link) {
 }
 
 // ---------- pagine locali (indirizzo, attesa, errore) ----------
-ipcMain.handle('genio:get', () => ({ url: baseUrl() || '', version: app.getVersion(), name: NAME }));
+// nel campo di Cambia indirizzo si vede l'indirizzo completo che l'app apre (es. https://www.genio.nexus/hub)
+ipcMain.handle('genio:get', () => ({ url: baseUrl() ? paginaIniziale(baseUrl(), readConfig().path) : '', version: app.getVersion(), name: NAME }));
 ipcMain.handle('genio:save', async (_e, input) => {
   const base = normalizeUrl(input);
   if (!base) return { error: 'Scrivi un indirizzo valido, ad esempio https://nome.vercel.app' };
@@ -172,7 +173,7 @@ ipcMain.handle('genio:save', async (_e, input) => {
   } catch {
     return { error: 'Indirizzo non raggiungibile: controlla che sia scritto bene e che ci sia la connessione.' };
   }
-  writeConfig({ url: dest });
+  writeConfig({ url: dest, path: percorso(input) }); // si ricorda anche la pagina scritta (es. /pro)
   inAppLogin = null;
   openSite();
   return { ok: true };

@@ -48,6 +48,16 @@ enum Sblocco {
         SecItemDelete(q as CFDictionary)
         prefs.removeObject(forKey: "impronta:" + base)
         prefs.removeObject(forKey: "nome:" + base)
+        prefs.removeObject(forKey: "chi:" + base)
+    }
+
+    /// Face ID (o Touch ID, o il codice) prima di accendere: iOS chiede anche il permesso la prima volta
+    static func conferma(_ come: String, fatto: @escaping (Bool) -> Void) {
+        let ctx = LAContext()
+        ctx.localizedCancelTitle = "Annulla"
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: come == "il codice" ? "Conferma per entrare in Genio con il codice" : "Conferma per entrare in Genio con \(come)") { ok, _ in
+            DispatchQueue.main.async { fatto(ok) }
+        }
     }
 
     enum Lettura { case chiave(String), annullato, nulla }

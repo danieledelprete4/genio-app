@@ -203,7 +203,7 @@ final class BloccoView: UIView {
         tasto.accessibilityTraits = occupato ? [.button, .notEnabled] : .button
 
         var e = esciTasto.configuration
-        var at = AttributedString(nome.isEmpty ? "Esci" : "Non sei \(nome)? Esci")
+        var at = AttributedString(nome.isEmpty ? "Usa un altro account" : "Non sei \(nome)? Usa un altro account")
         at.uiKit.underlineStyle = .single
         at.uiKit.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
         e?.attributedTitle = at

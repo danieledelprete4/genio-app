@@ -12,6 +12,8 @@ import CryptoKit
 // - Gli altri siti si aprono in Safari; PDF ed Excel scaricati si salvano o si condividono; fotocamera e posizione
 //   le chiede iOS la prima volta (testi in Info.plist).
 // - Indirizzo da cambiare: scuotere il telefono, oppure dalla pagina di errore quando Genio non risponde.
+// - Esci non fa dimenticare il dispositivo: sulla pagina di accesso torna il blocco con "Entra con Face ID"; la chiave
+//   di una persona si dimentica solo quando, da "Usa un altro account", entra a mano un'altra persona.
 // - Resta collegato (Sblocco.swift): l'app lo propone una volta sola per persona su questo dispositivo (Scelta.swift);
 //   poi si accende e si spegne dall'interruttore Face ID nel menu di Genio (window.GenioApp.attiva/disattiva);
 //   da lì si apre con Face ID, Touch ID o il codice, anche quando Genio chiude la sessione per inattività o dopo 12 ore.
@@ -49,6 +51,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var attivaInCorso = false
     private var statoNotifiche = "off" // notifiche di Genio su questo telefono (Avvisi.swift): on, off, negato
     private var linkAvviso: String? // tocco su una notifica arrivato prima che Genio fosse aperto
+    private var altroAccount = false // "Usa un altro account" dal blocco: la pagina di accesso resta libera, la chiave resta finché non entra un altro
     private var haChiave: Bool { base.map(Sblocco.presente) ?? false }
     private var uaApp: String {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
@@ -413,14 +416,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let lontano = fuoriDa.map { Date().timeIntervalSince($0) >= WebViewController.SBLOCCO_DOPO } ?? false
         fuoriDa = nil
         guard haChiave, !sbloccoInCorso else { return }
+        if suAccesso && !altroAccount { mostraBlocco(occupato: false); return } // dopo Esci: Face ID a portata di tasto, senza chiederlo da solo
         if lontano || web.url == nil { sblocca { [weak self] in self?.dopoSblocco() } } else { blocco.isHidden = true }
     }
 
     /// pagina già aperta: riprende da dove era (Genio toglie il suo blocco per inattività); app appena aperta: si carica
     private func dopoSblocco() {
-        if web.url == nil || linkAvviso != nil { apriSito(); return }
+        altroAccount = false
+        if web.url == nil || suAccesso || linkAvviso != nil { apriSito(); return } // dopo Esci si entra nel pannello; tocco su una notifica: si apre la sua pagina
         web.evaluateJavaScript("window.dispatchEvent(new Event('genio-sbloccato'))")
     }
+
+    private var suAccesso: Bool { web?.url?.path == "/login" }
+
 
     private func sbloccaDaTasto() { sblocca { [weak self] in self?.dopoSblocco() } }
 
@@ -468,11 +476,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         apriSito("/login")
     }
 
+    /// "Usa un altro account" dal blocco: si va all'accesso a mano. La chiave di chi c'era resta (riaprendo l'app torna Face ID)
+    /// finché un'altra persona non entra davvero: solo allora si dimentica (offriRestaCollegato)
     private func esciDalBlocco() {
-        if let b = base { Sblocco.dimentica(b, avvisa: true, ua: uaApp) } // la scelta di Face ID resta: al prossimo accesso torna da sola
-        aggiornaPonte()
+        altroAccount = true
         blocco.isHidden = true
-        apriSito("/login")
+        if !suAccesso { apriSito("/login") }
     }
 
     // Dopo l'accesso. La domanda "Entra con Face ID" si fa UNA volta sola per persona su questo dispositivo (Scelta):
@@ -481,13 +490,31 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // Solo se il telefono ha un codice e Genio lo permette (non nel browser, non in "Accedi come", non se il super amministratore l'ha spento).
     private func offriRestaCollegato(_ url: URL?) {
         guard let b = base, let u = url, Indirizzo.stesso(u, b) else { return }
-        if u.path == "/login" { chiesto = false; return } // nuovo accesso: si ricontrolla (la domanda no, se già fatta)
-        guard !haChiave, !chiesto, !attivaInCorso, presentedViewController == nil, let come = Sblocco.nome() else { return }
+        if u.path == "/login" { // nuovo accesso: si ricontrolla (la domanda no, se già fatta)
+            chiesto = false
+            // dopo Esci il dispositivo si ricorda della persona: sopra l'accesso il blocco con "Entra con Face ID"
+            if haChiave && !altroAccount && !sbloccoInCorso && presentedViewController == nil { mostraBlocco(occupato: false) }
+            return
+        }
+        guard !chiesto, !attivaInCorso, !sbloccoInCorso, presentedViewController == nil, let come = Sblocco.nome() else { return }
         chiesto = true
         chiedi(b) { [weak self] c, j in
-            guard let self = self, let c = c, (j["ammessa"] as? Bool) == true, self.base == b, !self.haChiave else { return }
+            guard let self = self, let c = c, self.base == b else { return }
             let chi = (j["chi"] as? String) ?? ""
             let nome = (j["nome"] as? String) ?? ""
+            if self.haChiave {
+                // chiave di questo dispositivo: se è entrata a mano un'altra persona, quella di prima si dimentica
+                switch Scelta.chiaveDopoAccesso(mia: self.prefs.string(forKey: "chi:" + b), chi: chi, altroAccount: self.altroAccount) {
+                case .tieni: self.altroAccount = false; return
+                case .adotta: self.prefs.set(chi, forKey: "chi:" + b); return
+                case .nonSo: return
+                case .dimentica:
+                    Sblocco.dimentica(b, avvisa: true, ua: self.uaApp)
+                    self.altroAccount = false
+                    self.aggiornaPonte()
+                }
+            }
+            guard (j["ammessa"] as? Bool) == true else { return }
             switch Scelta.leggi(b, chi: chi) {
             case .no: return
             case .si: self.creaChiave(b, cookie: c, come: come, nome: nome, chi: chi, conferma: false) { _ in }
@@ -562,7 +589,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     // window.GenioApp per le pagine: sblocco() dice come si sblocca ('' senza chiave), metodo() come si sbloccherebbe questo
-    // telefono ('' senza codice); sblocca(), esci(), attiva() e disattiva() chiamano l'app. L'evento 'genio-app' porta in
+    // telefono ('' senza codice); sblocca(), esci(), altro(), attiva() e disattiva() chiamano l'app. L'evento 'genio-app' porta in
     // detail.esito come è andato attiva/disattiva ('ok', 'annullato', 'errore').
     private func aggiornaPonte(esito: String = "") {
         guard let web = web else { return }
@@ -570,7 +597,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let metodo = Sblocco.nome() ?? ""
         let m = { (n: String) in "\(n):function(){webkit.messageHandlers.genio.postMessage('\(n)')}" }
         let n = Self.jsTesto(statoNotifiche)
-        let js = "(function(){var c=\(Self.jsTesto(come)),t=\(Self.jsTesto(metodo)),n=\(n);window.GenioApp=Object.freeze({sblocco:function(){return c},metodo:function(){return t},notifiche:function(){return n},\(m("sblocca")),\(m("esci")),\(m("attiva")),\(m("disattiva")),\(m("notificheAccendi")),\(m("notificheSpegni")),\(m("impostazioniTelefono")),avvisi:function(j){webkit.messageHandlers.genio.postMessage('avvisi:'+String(j))}});})();"
+        let js = "(function(){var c=\(Self.jsTesto(come)),t=\(Self.jsTesto(metodo)),n=\(n);window.GenioApp=Object.freeze({sblocco:function(){return c},metodo:function(){return t},notifiche:function(){return n},\(m("sblocca")),\(m("esci")),\(m("attiva")),\(m("disattiva")),\(m("altro")),\(m("notificheAccendi")),\(m("notificheSpegni")),\(m("impostazioniTelefono")),avvisi:function(j){webkit.messageHandlers.genio.postMessage('avvisi:'+String(j))}});})();"
         let uc = web.configuration.userContentController
         uc.removeAllUserScripts()
         uc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -590,9 +617,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         guard origine == b else { return } // solo il Genio collegato
         switch m.body as? String {
         case "sblocca": if haChiave { sbloccaDaTasto() }
-        case "esci": // Esci di Genio: la chiave non vale più, la scelta di Face ID resta per il prossimo accesso
-            Sblocco.dimentica(b, avvisa: true, ua: uaApp)
-            aggiornaPonte()
+        case "esci": // Esci di Genio: il dispositivo si ricorda della persona; sulla pagina di accesso torna il blocco con Face ID
+            altroAccount = false
+        case "altro": altroAccount = true // "Non sei tu?" dal blocco della pagina: accesso a mano, la chiave resta finché non entra un altro
         case "attiva": attiva(b)
         case "disattiva": disattiva(b)
         case "notificheAccendi":

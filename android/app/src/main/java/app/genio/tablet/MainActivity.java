@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     static final String PROTOCOLLO = "genio";
     static final long ACCESSO_MAX = 10 * 60 * 1000; // l'accesso aperto nel browser vale 10 minuti
 
-    private static final int REQ_FILE = 11, REQ_PERM_FOTO = 21, REQ_PERM_CAMERA = 22, REQ_PERM_POS = 23, REQ_PERM_MEMORIA = 24;
+    private static final int REQ_FILE = 11, REQ_PERM_FOTO = 21, REQ_PERM_CAMERA = 22, REQ_PERM_POS = 23, REQ_PERM_MEMORIA = 24, REQ_PERM_NOTIFICHE = 25;
     private static final String[] LOGIN = {"/api/auth/google", "/api/auth/microsoft"};
 
     WebView web;
@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle stato) {
         super.onCreate(stato);
         prefs = getSharedPreferences("genio", MODE_PRIVATE);
+        ultimoStato = Avvisi.stato(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         radice = new FrameLayout(this);
         radice.setBackgroundColor(Color.WHITE);
@@ -116,6 +117,12 @@ public class MainActivity extends Activity {
         Uri dati = i != null ? i.getData() : null;
         if (dati != null && PROTOCOLLO.equals(dati.getScheme())) { ritornoAccesso(dati); return; }
         if (i != null && AZIONE_INDIRIZZO.equals(i.getAction())) { pagina("indirizzo.html", null); return; }
+        // tocco su una notifica dei turni: Genio si apre sulla sezione, solo se viene dal Genio collegato
+        if (i != null && AvvisoRicevitore.APRI.equals(i.getAction())) {
+            String b = base();
+            setIntent(new Intent(Intent.ACTION_MAIN));
+            if (b != null && b.equals(i.getStringExtra("base"))) { apriSito(b + Avvisi.percorso(i.getStringExtra(Avvisi.EXTRA_LINK))); return; }
+        }
         if (web.getUrl() != null && (i == null || Intent.ACTION_MAIN.equals(i.getAction()))) return; // riaperta dall'icona: resta dov'era
         int v = versioneWebView();
         if (v > 0 && v < WEBVIEW_MIN && !prefs.getBoolean("webview_ok", false)) { pagina("aggiorna.html", "v=" + v); return; }
@@ -430,6 +437,10 @@ public class MainActivity extends Activity {
         } else if (req == REQ_PERM_POS && posCb != null) {
             posCb.invoke(posOrigine, ok, false);
             posCb = null;
+        } else if (req == REQ_PERM_NOTIFICHE) {
+            Avvisi.segnaChiesto(this);
+            if (ok) Avvisi.accendi(this);
+            avvisaPagina();
         } else if (req == REQ_PERM_MEMORIA && dopoMemoria != null) {
             Runnable r = dopoMemoria;
             dopoMemoria = null;
@@ -724,6 +735,44 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    // ---------- notifiche dei turni e del Calendario (Avvisi.java) ----------
+    private String ultimoStato = null;
+
+    /** interruttore "Notifiche di Genio": Android 13 e successivi chiedono il permesso la prima volta */
+    void accendiNotifiche() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIFICHE);
+            return;
+        }
+        Avvisi.segnaChiesto(this);
+        if (Avvisi.permesso(this)) Avvisi.accendi(this); else impostazioniNotifiche();
+        avvisaPagina();
+    }
+
+    void spegniNotifiche() {
+        Avvisi.spegni(this);
+        avvisaPagina();
+    }
+
+    void impostazioniNotifiche() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException e) { avviso("Apri le impostazioni del telefono, App, Genio, Notifiche"); }
+    }
+
+    /** la pagina rilegge lo stato (window.GenioApp.notifiche) e riprogramma gli avvisi se servono */
+    void avvisaPagina() {
+        ultimoStato = Avvisi.stato(this);
+        if (web != null && nelSito(attuale)) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('genio-app',{detail:{esito:''}}))", null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // le notifiche si possono spegnere dalle impostazioni del telefono: tornando nell'app la pagina lo sa
+        if (ultimoStato != null && !ultimoStato.equals(Avvisi.stato(this))) avvisaPagina();
     }
 
     @Override

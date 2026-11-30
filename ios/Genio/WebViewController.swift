@@ -47,6 +47,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var fuoriDa: Date?
     private var chiesto = false // controllo "restare collegato?" già fatto dopo questo accesso
     private var attivaInCorso = false
+    private var statoNotifiche = "off" // notifiche di Genio su questo telefono (Avvisi.swift): on, off, negato
+    private var linkAvviso: String? // tocco su una notifica arrivato prima che Genio fosse aperto
     private var haChiave: Bool { base.map(Sblocco.presente) ?? false }
     private var uaApp: String {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
@@ -99,6 +101,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         preparaBlocco()
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.fuori() }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.dentro() }
+        leggiNotifiche()
+    }
+
+    // ---------- notifiche dei turni e del Calendario (Avvisi.swift) ----------
+    /// stato aggiornato all'avvio e a ogni ritorno nell'app: le notifiche si possono bloccare dalle Impostazioni di iOS
+    private func leggiNotifiche() {
+        Avvisi.stato { [weak self] st in
+            guard let self = self, st != self.statoNotifiche else { return }
+            self.statoNotifiche = st
+            self.aggiornaPonte()
+        }
+    }
+
+    /// tocco su una notifica: apre la sezione in Genio (solo nel Genio da cui è arrivata). Con Face ID si apre dopo lo sblocco.
+    func apriAvviso(link: String, base b: String) {
+        guard b == base else { return }
+        let l = Avvisi.percorso(link)
+        if web.url == nil || sbloccoInCorso || !blocco.isHidden { linkAvviso = l; return }
+        apriSito(l)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -114,6 +135,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func apriSito(_ percorso: String = WebViewController.hub) {
+        var percorso = percorso
+        if percorso == WebViewController.hub, let l = linkAvviso { percorso = l }
+        linkAvviso = nil
         guard let b = base, let u = URL(string: b + percorso) else { chiediIndirizzo(annullabile: false); return }
         errore.isHidden = true
         web.load(URLRequest(url: u))
@@ -385,6 +409,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func dentro() {
+        leggiNotifiche()
         let lontano = fuoriDa.map { Date().timeIntervalSince($0) >= WebViewController.SBLOCCO_DOPO } ?? false
         fuoriDa = nil
         guard haChiave, !sbloccoInCorso else { return }
@@ -393,7 +418,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     /// pagina già aperta: riprende da dove era (Genio toglie il suo blocco per inattività); app appena aperta: si carica
     private func dopoSblocco() {
-        if web.url == nil { apriSito(); return }
+        if web.url == nil || linkAvviso != nil { apriSito(); return }
         web.evaluateJavaScript("window.dispatchEvent(new Event('genio-sbloccato'))")
     }
 
@@ -544,7 +569,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let come = haChiave ? (Sblocco.nome() ?? "") : ""
         let metodo = Sblocco.nome() ?? ""
         let m = { (n: String) in "\(n):function(){webkit.messageHandlers.genio.postMessage('\(n)')}" }
-        let js = "(function(){var c=\(Self.jsTesto(come)),t=\(Self.jsTesto(metodo));window.GenioApp=Object.freeze({sblocco:function(){return c},metodo:function(){return t},\(m("sblocca")),\(m("esci")),\(m("attiva")),\(m("disattiva"))});})();"
+        let n = Self.jsTesto(statoNotifiche)
+        let js = "(function(){var c=\(Self.jsTesto(come)),t=\(Self.jsTesto(metodo)),n=\(n);window.GenioApp=Object.freeze({sblocco:function(){return c},metodo:function(){return t},notifiche:function(){return n},\(m("sblocca")),\(m("esci")),\(m("attiva")),\(m("disattiva")),\(m("notificheAccendi")),\(m("notificheSpegni")),\(m("impostazioniTelefono")),avvisi:function(j){webkit.messageHandlers.genio.postMessage('avvisi:'+String(j))}});})();"
         let uc = web.configuration.userContentController
         uc.removeAllUserScripts()
         uc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -569,6 +595,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             aggiornaPonte()
         case "attiva": attiva(b)
         case "disattiva": disattiva(b)
+        case "notificheAccendi":
+            Avvisi.accendi { [weak self] st in self?.statoNotifiche = st; self?.aggiornaPonte() }
+        case "notificheSpegni":
+            Avvisi.spegni()
+            statoNotifiche = "off"
+            aggiornaPonte()
+        case "impostazioniTelefono": // notifiche bloccate: si aprono le impostazioni di Genio in iOS
+            let dove = UIApplication.openNotificationSettingsURLString
+            if let u = URL(string: dove) { UIApplication.shared.open(u) }
+        case let t? where t.hasPrefix("avvisi:"):
+            Avvisi.programma(String(t.dropFirst(7)), base: b)
         default: break
         }
     }

@@ -54,6 +54,14 @@ Senza segreti le prove delle pull request usano la chiave di prova e la pubblica
 Prova in locale: `cd android && gradle assembleRelease` (serve l'Android SDK). Per una nuova versione si alzano
 `codice` e `nome` in `android/versione.properties`.
 
+## Notifiche dei turni e del Calendario
+
+Dalle app iPhone 1.3.0 e Android 1.1.0. Non arrivano da un server: la pagina di Genio prepara gli avvisi dei prossimi
+7 giorni (turno di oggi, fine del turno, giornata e prossima visita dell'Area Manager...) e l'app li programma sul telefono
+(`ios/Genio/Avvisi.swift`, `android/.../Avvisi.java`). Si accendono e si spengono in Genio, Menu > Notifiche.
+Su Android le sveglie non sono esatte al minuto (niente permesso per le sveglie esatte): arrivano entro pochi minuti.
+Se un turno cambia, gli avvisi si aggiornano alla prima apertura dell'app dopo la modifica.
+
 ## Nuova versione
 
 Si cambia `version` in `package.json` e si crea il tag con lo stesso numero (es. `v1.0.2`):

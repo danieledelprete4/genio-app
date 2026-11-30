@@ -49,3 +49,21 @@ final class SceltaTests: XCTestCase {
         XCTAssertEqual(Scelta.leggi("https://altro.example.it", chi: "anna"), .si)
     }
 }
+
+// Esci non fa dimenticare il dispositivo: la chiave si toglie solo se entra a mano un'altra persona
+final class ChiaveDopoAccessoTests: XCTestCase {
+    func testStessaPersonaTiene() {
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: "anna", chi: "anna", altroAccount: false), .tieni)
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: "anna", chi: "anna", altroAccount: true), .tieni) // altro account, ma è rientrata lei
+    }
+    func testAltraPersonaDimentica() {
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: "anna", chi: "luca", altroAccount: true), .dimentica)
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: nil, chi: "luca", altroAccount: true), .dimentica)
+    }
+    func testChiaveVecchiaSiAdotta() {
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: nil, chi: "anna", altroAccount: false), .adotta)
+    }
+    func testAccediComeNonTocca() {
+        XCTAssertEqual(Scelta.chiaveDopoAccesso(mia: "anna", chi: "", altroAccount: true), .nonSo)
+    }
+}

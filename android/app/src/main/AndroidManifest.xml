@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- copia dei file scaricati nella cartella Download sui tablet con Android 8 e 9 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- notifiche dei turni e del Calendario sul telefono, accese da chi lo usa (Avvisi.java); dopo il riavvio si riprogrammano -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -59,6 +62,15 @@
             android:authorities="app.genio.tablet.archivio"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- avvisi dei turni: la sveglia la manda solo l'app (non esportato); Riavvio riceve solo gli eventi di sistema -->
+        <receiver android:name=".AvvisoRicevitore" android:exported="false" />
+        <receiver android:name=".Riavvio" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- il lettore di QR di Google si scarica insieme all'app, non al primo uso -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />

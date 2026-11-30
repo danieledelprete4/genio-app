@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- icona piccola delle notifiche: campanella bianca (Android la colora da solo) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="20" android:viewportHeight="20">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M10,2a5.9,5.9 0,0 1,5.98 5.36l0.02,0.22v3.82l0.92,2.22a1,1 0,0 1,-0.85 1.38H12.5v0.17a2.5,2.5 0,0 1,-5 0V15H4a1,1 0,0 1,-0.92 -1.38L4,11.4V7.57A5.9,5.9 0,0 1,10 2z" />
+</vector>

@@ -27,4 +27,10 @@ final class Ponte {
     // --- Genio collegato ---
     @JavascriptInterface public void salvaFile(String b64, String tipo, String nome) { if (sito()) a.ui.post(() -> a.salvaBase64(b64, tipo, nome)); }
     @JavascriptInterface public void stampa(String titolo) { if (sito()) a.stampa(titolo); }
+    // notifiche dei turni e del Calendario (Avvisi.java)
+    @JavascriptInterface public String notifiche() { return sito() ? Avvisi.stato(a) : ""; }
+    @JavascriptInterface public void notificheAccendi() { if (sito()) a.ui.post(a::accendiNotifiche); }
+    @JavascriptInterface public void notificheSpegni() { if (sito()) a.ui.post(a::spegniNotifiche); }
+    @JavascriptInterface public void impostazioniTelefono() { if (sito()) a.ui.post(a::impostazioniNotifiche); }
+    @JavascriptInterface public void avvisi(String json) { if (sito()) { String b = a.base(); a.bg.execute(() -> Avvisi.programma(a, json, b)); } }
 }

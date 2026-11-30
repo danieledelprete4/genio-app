@@ -28,4 +28,16 @@ enum Scelta {
     static func dimenticaTutte(_ base: String) {
         for key in prefs.dictionaryRepresentation().keys where key.hasPrefix("faceid:" + base + "|") { prefs.removeObject(forKey: key) }
     }
+
+    enum Chiave: Equatable { case tieni, adotta, dimentica, nonSo }
+
+    /// Entrati con la chiave del dispositivo già presente: di chi è? mia = persona della chiave, chi = persona entrata.
+    /// Stessa persona: si tiene. Chiave della 1.1.0 (senza persona) e nessun "altro account": è sua, si ricorda.
+    /// Un'altra persona entrata a mano (o persona ignota dopo "Usa un altro account"): quella di prima si dimentica.
+    /// chi vuoto ("Accedi come", scelta spenta dall'admin): non si sa, la chiave non si tocca.
+    static func chiaveDopoAccesso(mia: String?, chi: String, altroAccount: Bool) -> Chiave {
+        if chi.isEmpty { return .nonSo }
+        if let m = mia { return m == chi ? .tieni : .dimentica }
+        return altroAccount ? .dimentica : .adotta
+    }
 }

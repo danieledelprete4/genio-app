@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'">
+<title>Genio</title>
+<link rel="stylesheet" href="sblocco.css">
+</head>
+<body data-page="blocco" class="notte">
+<main class="blocco" aria-labelledby="titolo">
+  <div class="ora-box" aria-hidden="true"><div class="ora" id="ora"></div><div class="data" id="data"></div></div>
+  <div class="mezzo">
+    <div class="segno" id="segno" aria-hidden="true"></div>
+    <h1 id="titolo">Genio è bloccato</h1>
+    <p>Genio si è bloccato per sicurezza. Sbloccalo e riprendi dalla stessa pagina.</p>
+  </div>
+  <div class="giu">
+    <div class="avviso" id="msg" role="alert" hidden></div>
+    <button type="button" class="tasto-bianco" id="sblocca"><span class="ic" id="ic-tasto" aria-hidden="true"></span><span id="tasto-testo">Sblocca</span></button>
+    <button type="button" class="link-chiaro" id="altro">Usa un altro account</button>
+  </div>
+</main>
+<script src="sblocco-pagine.js"></script>
+</body>
+</html>

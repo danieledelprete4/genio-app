@@ -37,7 +37,7 @@ jobs:
       INTERNO: ${{ vars.IOS_TESTFLIGHT_INTERNO || 'Interno' }}
       INVIO: ${{ github.event_name != 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Progetto Xcode
         working-directory: ios

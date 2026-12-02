@@ -7,7 +7,8 @@
 // poi Genio si apre con l'impronta o il viso e, quando si blocca per inattività, si riprende dalla stessa pagina.
 // Chi entra con nome e password li ritrova sulla pagina di accesso (Accessi ricordati), anche senza Touch ID.
 const { app, BrowserWindow, Menu, shell, ipcMain, net, dialog, safeStorage, systemPreferences, WebContentsView } = require('electron');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
+const A = require('./aggiorna');
 const S = require('./sblocco');
 const path = require('path');
 const fs = require('fs');
@@ -69,7 +70,7 @@ function openSite(target) {
   win.loadURL(target || paginaIniziale(base, readConfig().path)); // la pagina scelta, o il pannello: mai la presentazione
 }
 
-function createWindow() {
+function createWindow(nuova = null) {
   const b = readConfig().bounds || {};
   win = new BrowserWindow({
     width: b.width || 1280, height: b.height || 840, x: b.x, y: b.y,
@@ -116,13 +117,104 @@ function createWindow() {
   wc.on('page-title-updated', (e) => { e.preventDefault(); });
   wc.on('context-menu', (_e, p) => contextMenu(p));
 
-  // con la chiave del dispositivo Genio si apre solo dopo Touch ID o Windows Hello (la pagina si carica dopo)
+  if (nuova) return aggiornaOra(nuova);
+  apriInizio();
+}
+
+// prima pagina: con la chiave del dispositivo Genio si apre solo dopo Touch ID o Windows Hello (la pagina si carica dopo)
+function apriInizio() {
   if (baseUrl() && archivio.haChiave(baseUrl())) {
     win.loadFile(path.join(PAGES, 'vuota.html')); // sotto il blocco, finché non si entra
     mostraBlocco();
-    win.once('show', () => sblocca(dopoSblocco)); // Touch ID quando la finestra si vede
+    if (win.isVisible()) sblocca(dopoSblocco);
+    else win.once('show', () => sblocca(dopoSblocco)); // Touch ID quando la finestra si vede
   }
   else openSite();
+}
+
+// ---------- aggiornamento all'apertura (aggiorna.js) ----------
+// prove automatiche (solo fuori dall'app installata): GENIO_PROVA_AGGIORNA=<indirizzo con versioni.json> al posto di
+// GitHub; il file scaricato non si installa, si scrive solo aggiornato-prova.txt e l'app si chiude
+const PROVA_AGG = !app.isPackaged ? process.env.GENIO_PROVA_AGGIORNA || '' : '';
+async function cercaAggiornamento() {
+  if (!app.isPackaged && !PROVA_AGG) return null; // "npm start" durante lo sviluppo: niente aggiornamenti
+  const base = PROVA_AGG || A.RILASCI;
+  try {
+    const r = await net.fetch(base + A.MANIFESTO, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    const d = A.daAggiornare(await r.json(), { versione: app.getVersion(), platform: PROVA_AGG ? 'win32' : process.platform, arch: process.arch });
+    if (d && PROVA_AGG) d.url = base + d.file;
+    return d && puoAggiornare() ? d : null;
+  } catch { return null; } // niente rete o GitHub lento: Genio si apre come sempre
+}
+// Mac: solo se Genio.app sta in una cartella in cui si può scrivere (di solito Applicazioni)
+function puoAggiornare() {
+  if (PROVA_AGG || process.platform === 'win32') return true;
+  if (process.platform !== 'darwin') return false;
+  const app_ = A.pacchettoMac(process.execPath);
+  if (!app_) return false;
+  try { fs.accessSync(path.dirname(app_), fs.constants.W_OK); fs.accessSync(app_, fs.constants.W_OK); return true; } catch { return false; }
+}
+// scarica nella cartella temporanea e controlla l'impronta: un file diverso da quello pubblicato non si installa mai
+async function scaricaAggiornamento(d, avanza) {
+  const dir = path.join(app.getPath('temp'), 'genio-aggiornamento');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const dest = path.join(dir, d.file);
+  const r = await net.fetch(d.url, { cache: 'no-store' });
+  if (!r.ok || !r.body) throw new Error(`download ${r.status}`);
+  const tot = Number(r.headers.get('content-length')) || 0;
+  if (tot > A.MAX_BYTE) throw new Error('file troppo grande');
+  const h = crypto.createHash('sha256');
+  const out = fs.createWriteStream(dest);
+  const chiuso = new Promise((ok, ko) => { out.once('finish', ok); out.once('error', ko); });
+  const lettore = r.body.getReader();
+  let n = 0;
+  try {
+    for (;;) {
+      const { done, value } = await lettore.read();
+      if (done) break;
+      n += value.length;
+      if (n > A.MAX_BYTE) throw new Error('file troppo grande');
+      h.update(value);
+      if (!out.write(value)) await new Promise((ok) => out.once('drain', ok));
+      if (tot) avanza(Math.min(99, Math.floor((n * 100) / tot)));
+    }
+  } finally { out.end(); }
+  await chiuso;
+  if (h.digest('hex') !== d.sha256) throw new Error('impronta diversa da quella pubblicata');
+  return { dir, file: dest };
+}
+async function installaAggiornamento(d, { dir, file }) {
+  if (PROVA_AGG) {
+    fs.writeFileSync(path.join(app.getPath('userData'), 'aggiornato-prova.txt'), d.versione);
+    return app.quit();
+  }
+  if (process.platform === 'win32') {
+    spawn(file, A.ARGOMENTI_WINDOWS, { detached: true, stdio: 'ignore' }).unref();
+    return app.quit();
+  }
+  // Mac: si apre lo zip con ditto (tiene i collegamenti interni dell'app), poi lo script scambia le due app
+  const vecchia = A.pacchettoMac(process.execPath);
+  const cartella = path.join(dir, 'nuova');
+  await new Promise((ok, ko) => execFile('/usr/bin/ditto', ['-x', '-k', file, cartella], (e) => (e ? ko(e) : ok())));
+  const nuova = path.join(cartella, 'Genio.app');
+  if (!vecchia || !fs.existsSync(path.join(nuova, 'Contents', 'MacOS'))) throw new Error('app nuova non trovata nello zip');
+  spawn('/bin/sh', ['-c', A.SCRIPT_MAC, 'sh', String(process.pid), vecchia, nuova], { detached: true, stdio: 'ignore' }).unref();
+  app.quit();
+}
+// schermata blu notte "Sto aggiornando Genio" (pagine/aggiorna.html): niente scelte, si riapre da solo.
+// Se qualcosa non va Genio si apre come sempre e riprova alla prossima apertura.
+function aggiornaOra(d) {
+  page('aggiorna.html', { v: d.versione, os: isMac ? 'mac' : 'win' });
+  const manda = (x) => { try { win?.webContents.send('genio:avanzamento', x); } catch {} };
+  scaricaAggiornamento(d, (pct) => manda({ pct }))
+    .then((f) => { manda({ pct: 100, installa: true }); return installaAggiornamento(d, f); })
+    .catch((e) => {
+      console.error('aggiornamento non riuscito:', e?.message || e);
+      manda({ errore: true });
+      setTimeout(() => { if (win && !win.isDestroyed()) apriInizio(); }, 2500);
+    });
 }
 
 function contextMenu(p) {
@@ -490,7 +582,8 @@ if (!app.requestSingleInstanceLock()) {
     metodo = readConfig().metodo || '';
     leggiMetodo();
     buildMenu();
-    createWindow();
+    // prima di aprire Genio si guarda se c'è una versione nuova dell'app (al massimo 3 secondi)
+    cercaAggiornamento().then((nuova) => createWindow(nuova));
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   app.on('window-all-closed', () => { if (!isMac) app.quit(); });

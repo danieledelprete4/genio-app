@@ -15,11 +15,12 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 
 // Archivio dell'app: passa i file scaricati (PDF, Excel) e le foto scattate alle altre app, senza permessi sulla memoria.
-// Contiene solo due cartelle nella cache dell'app: "file" (download da aprire) e "foto" (scatti per Genio).
+// Contiene solo tre cartelle nella cache dell'app: "file" (download da aprire), "foto" (scatti per Genio) e
+// "aggiorna" (APK nuovo dell'app, passato all'installazione di Android).
 // L'archivio non è esportato: un'app vede un file solo quando Genio glielo passa con il permesso su quel file.
 public class Archivio extends ContentProvider {
     static final String AUTORITA = "app.genio.tablet.archivio";
-    static final String FILE = "file", FOTO = "foto";
+    static final String FILE = "file", FOTO = "foto", AGGIORNA = "aggiorna";
 
     static File cartella(Context c, String nome) {
         File d = new File(c.getCacheDir(), nome);
@@ -35,7 +36,7 @@ public class Archivio extends ContentProvider {
     private File file(Uri u) throws FileNotFoundException {
         if (u.getPathSegments().size() != 2) throw new FileNotFoundException();
         String dir = u.getPathSegments().get(0), nome = u.getPathSegments().get(1);
-        if (!(FILE.equals(dir) || FOTO.equals(dir)) || nome.contains("/") || nome.startsWith(".")) throw new FileNotFoundException();
+        if (!(FILE.equals(dir) || FOTO.equals(dir) || AGGIORNA.equals(dir)) || nome.contains("/") || nome.startsWith(".")) throw new FileNotFoundException();
         try {
             File base = cartella(getContext(), dir).getCanonicalFile();
             File f = new File(base, nome).getCanonicalFile();

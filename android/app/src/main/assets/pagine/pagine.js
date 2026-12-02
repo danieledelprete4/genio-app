@@ -51,6 +51,39 @@
     $('cambia').onclick = function () { app.indirizzo(); };
   }
 
+  // aggiornamento dell'app all'apertura: l'app chiama avanza(n), pronto(), permesso() ed errore()
+  if (pagina === 'aggiornamento') {
+    var v = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(q.get('v') || '') ? q.get('v') : '';
+    if (v) $('testo').textContent = 'Versione ' + v + '. Alla fine Android ti chiede di toccare Installa.';
+    var tasti = function (si) { $('tasti').hidden = !si; $('barra').hidden = si; $('pct').hidden = si; };
+    window.avanza = function (n) {
+      var p = Math.max(0, Math.min(100, Math.round(n)));
+      $('riempi').style.width = p + '%';
+      $('barra').setAttribute('aria-valuenow', String(p));
+      $('pct').textContent = p + '%';
+    };
+    window.pronto = function () {
+      $('titolo').textContent = 'Installa la nuova versione';
+      $('installa').textContent = 'Installa';
+      $('testo').textContent = 'Tocca Installa nella finestra di Android. Se l\'hai chiusa, riaprila da qui.';
+      tasti(true);
+    };
+    window.permesso = function () {
+      $('titolo').textContent = 'Consenti l\'aggiornamento';
+      $('installa').textContent = 'Apri le impostazioni';
+      $('testo').textContent = 'Solo la prima volta: nelle impostazioni accendi "Consenti da questa fonte" per Genio, poi torna qui.';
+      tasti(true);
+    };
+    window.errore = function () {
+      $('titolo').textContent = 'Aggiornamento non riuscito';
+      $('testo').textContent = 'Apro Genio come sempre: riprovo alla prossima apertura.';
+      tasti(false);
+      $('barra').hidden = true; $('pct').hidden = true;
+    };
+    $('installa').onclick = function () { app.installaAggiornamento(); };
+    $('dopo').onclick = function () { app.saltaAggiornamento(); };
+  }
+
   if (pagina === 'aggiorna') {
     $('ver').textContent = 'versione ' + (q.get('v') || info.webview || '?') + ', serve la ' + (info.minimo || 111) + ' o successiva';
     $('aggiorna').onclick = function () { app.aggiornaWebView(); };

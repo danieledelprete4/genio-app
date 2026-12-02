@@ -126,7 +126,8 @@ public class MainActivity extends Activity {
         if (web.getUrl() != null && (i == null || Intent.ACTION_MAIN.equals(i.getAction()))) return; // riaperta dall'icona: resta dov'era
         int v = versioneWebView();
         if (v > 0 && v < WEBVIEW_MIN && !prefs.getBoolean("webview_ok", false)) { pagina("aggiorna.html", "v=" + v); return; }
-        apriSito(null);
+        // prima di aprire Genio si guarda se c'è una versione nuova dell'app (al massimo 3 secondi)
+        cercaAggiornamento(() -> apriSito(null));
     }
 
     static final String HUB = "/hub"; // pannello di Genio: senza accesso mostra la schermata di accesso
@@ -768,9 +769,125 @@ public class MainActivity extends Activity {
         if (web != null && nelSito(attuale)) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('genio-app',{detail:{esito:''}}))", null);
     }
 
+    // ---------- aggiornamento all'apertura (Aggiorna.java) ----------
+    private String apkSha = "";
+    private boolean apkPronto = false, attesaPermesso = false;
+
+    // versioni.json dall'ultima Release: se c'è un APK più nuovo parte l'aggiornamento, altrimenti "altrimenti"
+    // (niente rete o GitHub lento: dopo 3 secondi Genio si apre come sempre e la risposta in ritardo non conta più)
+    void cercaAggiornamento(Runnable altrimenti) {
+        prefs.edit().putLong("agg_controllo", System.currentTimeMillis()).apply();
+        final java.util.concurrent.atomic.AtomicBoolean deciso = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable avanti = () -> { if (deciso.compareAndSet(false, true) && altrimenti != null) altrimenti.run(); };
+        ui.postDelayed(avanti, 3000);
+        bg.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(Aggiorna.RILASCI + Aggiorna.MANIFESTO).openConnection();
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(3000);
+                c.setUseCaches(false);
+                if (c.getResponseCode() != 200) throw new Exception("risposta " + c.getResponseCode());
+                StringBuilder s = new StringBuilder();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0 && s.length() < 65536) s.append(new String(buf, 0, n, "UTF-8"));
+                }
+                JSONObject a = new JSONObject(s.toString()).getJSONObject("android");
+                int codice = a.optInt("codice", 0);
+                String sha = a.optString("sha256", "");
+                String nome = Aggiorna.nome(a.optString("nome", ""));
+                if (!Aggiorna.daAggiornare(codice, BuildConfig.VERSION_CODE, sha)) throw new Exception("nessuna versione nuova");
+                ui.post(() -> { if (deciso.compareAndSet(false, true)) { ui.removeCallbacks(avanti); scaricaAggiornamento(nome, sha); } });
+            } catch (Exception e) {
+                ui.post(avanti);
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        });
+    }
+
+    // schermata blu notte "Sto aggiornando Genio" con la barra; l'APK si controlla con l'impronta prima di installarlo
+    private void scaricaAggiornamento(String nome, String sha) {
+        apkSha = sha;
+        apkPronto = false;
+        pagina("aggiornamento.html", nome.isEmpty() ? null : "v=" + nome);
+        bg.execute(() -> {
+            HttpURLConnection c = null;
+            File f = new File(Archivio.cartella(this, Archivio.AGGIORNA), Aggiorna.APK);
+            try {
+                c = (HttpURLConnection) new URL(Aggiorna.RILASCI + Aggiorna.APK).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setUseCaches(false);
+                if (c.getResponseCode() != 200) throw new Exception("risposta " + c.getResponseCode());
+                long tot = c.getContentLengthLong();
+                if (tot > Aggiorna.MAX_BYTE) throw new Exception("file troppo grande");
+                MessageDigest h = MessageDigest.getInstance("SHA-256");
+                long letti = 0;
+                int ultimo = -1;
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        letti += n;
+                        if (letti > Aggiorna.MAX_BYTE) throw new Exception("file troppo grande");
+                        h.update(buf, 0, n);
+                        out.write(buf, 0, n);
+                        int pct = tot > 0 ? (int) Math.min(99, letti * 100 / tot) : 0;
+                        if (pct != ultimo) { ultimo = pct; final int p = pct; ui.post(() -> paginaAggiornamento("avanza(" + p + ")")); }
+                    }
+                }
+                if (!Aggiorna.esadecimale(h.digest()).equals(apkSha)) throw new Exception("impronta diversa da quella pubblicata");
+                ui.post(() -> { apkPronto = true; paginaAggiornamento("avanza(100)"); installaAggiornamento(); });
+            } catch (Exception e) {
+                f.delete();
+                ui.post(() -> {
+                    paginaAggiornamento("errore()");
+                    ui.postDelayed(() -> { if (suAggiornamento()) apriSito(null); }, 2500); // si riprova alla prossima apertura
+                });
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        });
+    }
+
+    private boolean suAggiornamento() { return paginaApp(attuale) && attuale.contains("aggiornamento.html"); }
+    private void paginaAggiornamento(String js) { if (suAggiornamento()) web.evaluateJavascript("window." + js.replaceAll("\\(.*", "") + "&&" + js, null); }
+
+    // installazione di Android: la prima volta Genio deve avere il permesso di installare app (Impostazioni)
+    void installaAggiornamento() {
+        if (!apkPronto) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            attesaPermesso = true;
+            paginaAggiornamento("permesso()");
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException ignored) {}
+            return;
+        }
+        attesaPermesso = false;
+        paginaAggiornamento("pronto()"); // se si annulla l'installazione resta il tasto Installa
+        Intent i = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Archivio.uri(Archivio.AGGIORNA, Aggiorna.APK), Aggiorna.TIPO_APK)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(i); } catch (ActivityNotFoundException e) { paginaAggiornamento("errore()"); }
+    }
+
+    void saltaAggiornamento() {
+        apkPronto = false;
+        attesaPermesso = false;
+        apriSito(null);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        // tornati dalle Impostazioni con il permesso dato: l'installazione riparte da sola
+        if (attesaPermesso && apkPronto && suAggiornamento() && getPackageManager().canRequestPackageInstalls()) installaAggiornamento();
+        // tablet sempre acceso: tornando nell'app si ricontrolla, al massimo ogni 6 ore, mai su una pagina dell'app
+        else if (web != null && web.getUrl() != null && !paginaApp(attuale) && Aggiorna.daControllare(prefs.getLong("agg_controllo", 0), System.currentTimeMillis())) cercaAggiornamento(null);
         // le notifiche si possono spegnere dalle impostazioni del telefono: tornando nell'app la pagina lo sa
         if (ultimoStato != null && !ultimoStato.equals(Avvisi.stato(this))) avvisaPagina();
     }

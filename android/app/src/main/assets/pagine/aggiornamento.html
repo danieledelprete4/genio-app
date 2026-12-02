@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'">
+<title>Genio</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body data-page="aggiornamento" class="notte">
+<main class="agg" aria-labelledby="titolo">
+  <img class="logo" src="logo.svg" alt="">
+  <h1 id="titolo">Sto aggiornando Genio</h1>
+  <p id="testo">Alla fine Android ti chiede di toccare Installa.</p>
+  <div class="barra" id="barra" role="progressbar" aria-labelledby="titolo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="riempi"></i></div>
+  <span class="pct" id="pct" aria-hidden="true">0%</span>
+  <div class="tasti" id="tasti" hidden>
+    <button type="button" class="bianco" id="installa">Installa</button>
+    <button type="button" class="link" id="dopo">Continua senza aggiornare</button>
+  </div>
+</main>
+<script src="pagine.js"></script>
+</body>
+</html>

@@ -23,6 +23,9 @@ final class Ponte {
     @JavascriptInterface public void annullaAccesso() { if (app()) a.ui.post(a::annullaAccesso); }
     @JavascriptInterface public void aggiornaWebView() { if (app()) a.ui.post(a::aggiornaWebView); }
     @JavascriptInterface public void continuaComunque() { if (app()) a.ui.post(a::continuaComunque); }
+    // aggiornamento dell'app (aggiornamento.html)
+    @JavascriptInterface public void installaAggiornamento() { if (app()) a.ui.post(a::installaAggiornamento); }
+    @JavascriptInterface public void saltaAggiornamento() { if (app()) a.ui.post(a::saltaAggiornamento); }
 
     // --- Genio collegato ---
     @JavascriptInterface public void salvaFile(String b64, String tipo, String nome) { if (sito()) a.ui.post(() -> a.salvaBase64(b64, tipo, nome)); }

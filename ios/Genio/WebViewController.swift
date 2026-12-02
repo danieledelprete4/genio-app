@@ -132,9 +132,37 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func avvia() {
+        // prima di aprire Genio si guarda se c'è una versione nuova dell'app (Aggiorna.swift, al massimo 3 secondi)
+        if !aggiornaGuardato {
+            aggiornaGuardato = true
+            Aggiorna.cerca(attuale: versione) { [weak self] v in
+                guard let self = self else { return }
+                if let v = v { self.mostraAggiorna(v) } else { self.avvia() }
+            }
+            return
+        }
         if base == nil { chiediIndirizzo(annullabile: false) }
         else if haChiave { sblocca { [weak self] in self?.apriSito() } } // si entra con Face ID, la sessione la rinnova l'app
         else { apriSito() }
+    }
+
+    // ---------- aggiornamento all'apertura ----------
+    private var aggiornaGuardato = false
+
+    private func mostraAggiorna(_ v: String) {
+        let a = AggiornaView(versione: v, colore: notte)
+        a.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(a)
+        NSLayoutConstraint.activate([
+            a.topAnchor.constraint(equalTo: view.topAnchor), a.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            a.leadingAnchor.constraint(equalTo: view.leadingAnchor), a.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        a.apri = {
+            UIApplication.shared.open(Aggiorna.testFlight) { ok in if !ok { UIApplication.shared.open(Aggiorna.testFlightWeb) } }
+        }
+        // "Più tardi": Genio si apre come sempre; la schermata torna alla prossima apertura dell'app
+        a.dopo = { [weak self, weak a] in a?.removeFromSuperview(); self?.avvia() }
+        UIAccessibility.post(notification: .screenChanged, argument: a)
     }
 
     private func apriSito(_ percorso: String = WebViewController.hub) {

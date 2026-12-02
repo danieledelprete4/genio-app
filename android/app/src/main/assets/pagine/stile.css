@@ -30,3 +30,20 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); 
 @media (max-height: 640px) and (orientation: landscape) { body { padding: 12px; } .box { padding: 22px 26px 20px; } .logo { width: 52px; height: 52px; margin-bottom: 8px; } h1 { font-size: 22px; } p { margin-bottom: 14px; } .or { margin: 14px 0 10px; } }
 .row.one { grid-template-columns: 1fr; }
 @media (max-height: 640px) and (orientation: landscape) { .err:not(:empty) ~ .hint { display: none; } }
+
+/* aggiornamento dell'app all'apertura (aggiornamento.html): blu notte come la schermata dell'app per computer */
+body.notte { background: linear-gradient(180deg, #0b2e8a 0%, #091f5b 42%, #06123d 100%); color: #fff; }
+.agg { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.agg .logo { margin-bottom: 4px; }
+.agg h1 { margin: 0; }
+.agg p { margin: 0; color: rgba(255, 255, 255, .88); }
+.barra { width: 100%; max-width: 340px; height: 6px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.barra i { display: block; height: 100%; width: 0; border-radius: 3px; background: #fff; transition: width .25s ease-out; }
+.pct { min-height: 22px; font-size: 15px; color: rgba(255, 255, 255, .88); font-variant-numeric: tabular-nums; }
+.tasti { width: 100%; max-width: 340px; display: grid; gap: 6px; margin-top: 8px; }
+button.bianco { background: #fff; color: #091f5b; }
+button.bianco:active { background: #dbe3f8; }
+button.bianco:focus-visible, button.link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+button.link { background: none; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+button.link:active { background: rgba(255, 255, 255, .12); }
+@media (prefers-reduced-motion: reduce) { .barra i { transition: none; } }

@@ -43,25 +43,57 @@ jobs:
 
   mac:
     runs-on: macos-latest
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      # Firma con il certificato "Developer ID Application" dell'account Apple di Daniele (segreti MAC_CERT_P12_BASE64 e
+      # MAC_CERT_PASSWORD) e notarizzazione con la chiave API di App Store Connect già usata per l'app iPhone (ASC_*).
+      # Firmata, l'app si apre senza passare da Privacy e sicurezza e il Portachiavi non richiede la password dopo
+      # ogni aggiornamento. Senza i segreti resta la firma ad-hoc di prima.
+      - name: Firma
+        id: firma
+        env:
+          P12: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          P12_PW: ${{ secrets.MAC_CERT_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ -n "$P12" ] && [ -n "$ASC_KEY_P8" ]; then
+            printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc.p8"
+            {
+              echo "CSC_LINK=$P12"
+              echo "CSC_KEY_PASSWORD=$P12_PW"
+              echo "APPLE_API_KEY=$RUNNER_TEMP/asc.p8"
+              echo "APPLE_API_KEY_ID=$ASC_KEY_ID"
+              echo "APPLE_API_ISSUER=$ASC_ISSUER_ID"
+            } >> "$GITHUB_ENV"
+            echo "firmata=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            echo "::notice::App per Mac con firma ad-hoc: mancano i segreti del certificato Developer ID"
+          fi
       # fino a 3 tentativi: i download di Electron ogni tanto rispondono 504
       - name: Crea le app
         run: for i in 1 2 3; do npx electron-builder --mac dir --x64 --arm64 --publish never && exit 0; sleep 20; done; exit 1
-      # firma ad-hoc (senza account Apple): al primo avvio si autorizza in Privacy e sicurezza.
       # ditto conserva i collegamenti interni dell'app, che uno zip normale perderebbe.
-      - name: Firma ad-hoc e zip
+      - name: Controllo firma e zip
+        env:
+          FIRMATA: ${{ steps.firma.outputs.firmata }}
         run: |
           mkdir -p out
           for pair in "mac-arm64:AppleSilicon" "mac:Intel"; do
             d="${pair%%:*}"; n="${pair##*:}"
-            codesign --force --deep --sign - "dist/$d/Genio.app"
+            if [ "$FIRMATA" = "1" ]; then
+              xcrun stapler validate "dist/$d/Genio.app"
+              spctl --assess --type execute --verbose "dist/$d/Genio.app"
+            else
+              # firma ad-hoc (senza account Apple): al primo avvio si autorizza in Privacy e sicurezza
+              codesign --force --deep --sign - "dist/$d/Genio.app"
+            fi
             codesign --verify --deep --strict "dist/$d/Genio.app"
             ditto -c -k --sequesterRsrc --keepParent "dist/$d/Genio.app" "out/Genio-Mac-$n.zip"
           done
@@ -118,6 +150,24 @@ jobs:
         run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
+      # versioni.json: le app aperte lo leggono per aggiornarsi da sole (aggiorna.js, MainActivity, Aggiorna.swift).
+      # Ogni file ha la sua impronta SHA-256: un file diverso da quello pubblicato non si installa mai.
+      - name: Elenco delle versioni
+        run: |
+          node -e '
+            const fs = require("fs"), crypto = require("crypto");
+            const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync("out/" + f)).digest("hex");
+            const prop = Object.fromEntries(fs.readFileSync("android/versione.properties", "utf8").split("\n").filter((r) => /^\w+=/.test(r)).map((r) => r.split("=").map((x) => x.trim())));
+            const ios = /MARKETING_VERSION:\s*"([\d.]+)"/.exec(fs.readFileSync("ios/project.yml", "utf8"))?.[1] || "";
+            const file = ["Genio-Windows-Setup.exe", "Genio-Mac-AppleSilicon.zip", "Genio-Mac-Intel.zip"];
+            const v = {
+              computer: { versione: require("./package.json").version, file: Object.fromEntries(file.map((f) => [f, sha(f)])) },
+              android: { codice: Number(prop.codice), nome: prop.nome, file: "Genio-Android.apk", sha256: sha("Genio-Android.apk") },
+              ios: { versione: ios },
+            };
+            fs.writeFileSync("out/versioni.json", JSON.stringify(v, null, 2));
+            console.log(JSON.stringify(v, null, 2));
+          '
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}

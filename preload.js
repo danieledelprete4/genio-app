@@ -13,6 +13,8 @@ if (location.protocol === 'file:') {
     reopenBrowser: () => ipcRenderer.invoke('genio:reopenBrowser'),
     cancelLogin: () => ipcRenderer.invoke('genio:cancelLogin'),
     blocco: (azione) => ipcRenderer.invoke('genio:blocco', String(azione)),
+    // aggiornamento all'apertura: avanzamento del download (pagine/aggiorna.html)
+    avanzamento: (fn) => ipcRenderer.on('genio:avanzamento', (_e, d) => fn(d && typeof d === 'object' ? { pct: Number(d.pct) || 0, installa: !!d.installa, errore: !!d.errore } : {})),
   });
 } else {
   contextBridge.exposeInMainWorld('genioDesktop', { app: true });

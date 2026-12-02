@@ -77,10 +77,35 @@ Dalle app iPhone 1.3.0 e Android 1.1.0. Non arrivano da un server: la pagina di 
 Su Android le sveglie non sono esatte al minuto (niente permesso per le sveglie esatte): arrivano entro pochi minuti.
 Se un turno cambia, gli avvisi si aggiornano alla prima apertura dell'app dopo la modifica.
 
+## Aggiornamento all'apertura (dalla 1.2.0)
+
+Ogni volta che si apre, l'app legge `versioni.json` dall'ultima Release (al massimo 3 secondi: senza rete si apre come sempre).
+Se c'è una versione più nuova mostra la schermata blu "Sto aggiornando Genio" e:
+- **Windows**: scarica `Genio-Windows-Setup.exe`, controlla l'impronta SHA-256 scritta in `versioni.json`, lo installa senza finestre e riapre Genio.
+- **Mac**: scarica lo zip giusto (chip Apple o Intel), controlla l'impronta, mette la nuova app al posto della vecchia e la riapre.
+  Funziona se Genio sta in una cartella in cui si scrive (di solito Applicazioni); avviato da un disco o dai Download senza
+  spostarlo, Genio si apre senza aggiornarsi.
+- **Tablet e telefoni Android**: scarica `Genio-Android.apk`, controlla l'impronta e apre l'installazione di Android, che chiede
+  sempre un tocco su **Installa** (la prima volta anche il permesso "Consenti da questa fonte"). I tablet sempre accesi
+  ricontrollano tornando nell'app, al massimo ogni 6 ore.
+- **iPhone e iPad**: l'app non può installarsi da sola. Mostra "Serve la nuova versione di Genio" con il tasto **Apri TestFlight**
+  (o "Più tardi"). In TestFlight si possono anche accendere gli aggiornamenti automatici.
+
+Se il download non riesce o l'impronta non torna, Genio si apre come sempre e riprova alla prossima apertura.
+Le app installate prima della 1.2.0 non hanno questo controllo: si aggiornano a mano un'ultima volta.
+
+### Firma dell'app per Mac (Developer ID)
+
+Con il certificato **Developer ID Application** dell'account Apple l'app si apre senza passare da Privacy e sicurezza e il
+Portachiavi non richiede la password dopo ogni aggiornamento. Il workflow firma e notarizza se ci sono i segreti
+`MAC_CERT_P12_BASE64` (il certificato .p12 in base64) e `MAC_CERT_PASSWORD`, con la chiave API di App Store Connect già usata
+per l'app iPhone (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`). Senza, resta la firma ad-hoc.
+
 ## Nuova versione
 
-Si cambia `version` in `package.json` e si crea il tag con lo stesso numero (es. `v1.0.2`):
-l'automazione in `.github/workflows/app.yml` crea i file su Windows e Mac e li pubblica nella Release.
+Si alzano i numeri delle app cambiate (`version` in `package.json`, `codice` e `nome` in `android/versione.properties`,
+`MARKETING_VERSION` in `ios/project.yml`) e si fa "Run workflow" di `.github/workflows/app.yml`: crea i file su Windows, Mac
+e Linux, scrive `versioni.json` con le impronte e pubblica tutto nella Release. Le app aperte dopo si aggiornano da sole.
 
 ---
 

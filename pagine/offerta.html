@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'">
+<title>Genio</title>
+<link rel="stylesheet" href="sblocco.css">
+</head>
+<body data-page="offerta" class="velo">
+<div class="finestrella" role="dialog" aria-modal="true" aria-labelledby="titolo" aria-describedby="sotto">
+  <div class="segno-pieno" id="segno" aria-hidden="true"></div>
+  <h1 id="titolo">Entra con Touch ID</h1>
+  <p id="sotto">La prossima volta non serve rifare l'accesso su questo computer.</p>
+  <ul class="punti">
+    <li><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><div><b>Genio si apre subito</b><span id="p1">Appoggia il dito sul Touch ID, senza password.</span></div></li>
+    <li><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div><b>Se si blocca, riprendi da lì</b><span id="p2">Dopo qualche minuto fermo si blocca: Touch ID e torni alla stessa pagina.</span></div></li>
+    <li><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><b id="p3t">Ogni 30 giorni l'accesso completo</b><span id="p3">Per sicurezza, con il tuo account aziendale.</span></div></li>
+  </ul>
+  <button type="button" class="tasto-pieno" id="usa">Usa Touch ID</button>
+  <button type="button" class="link-blu" id="nonora">Non ora</button>
+</div>
+<script src="sblocco-pagine.js"></script>
+</body>
+</html>

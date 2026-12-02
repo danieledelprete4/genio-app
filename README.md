@@ -40,6 +40,21 @@ Si cambia dal menu con **Cambia indirizzo** (Ctrl+Maiusc+L su Windows, Cmd+Maius
 Con **Accedi con Microsoft** o **Accedi con Google** si apre il browser del computer: scegli il tuo account aziendale,
 poi il browser chiede di aprire Genio. Scegli **Apri** e Genio torna in primo piano, già dentro.
 
+## Touch ID, Windows Hello e accessi ricordati (dalla 1.1.0)
+
+Dopo il primo accesso Genio propone, una volta per persona, **Entra con Touch ID** (Mac) o **Entra con Windows Hello**
+(viso, impronta o PIN di Windows). Con **Usa** Genio si apre da lì in poi con l'impronta o il viso; quando si blocca dopo
+qualche minuto fermo si sblocca e si riprende dalla stessa pagina. Ogni 30 giorni serve l'accesso completo.
+Si accende e si spegne dal menu del profilo in Genio. Sul computer resta solo una chiave cifrata dal sistema
+(Portachiavi del Mac o protezione dati di Windows), mai la password; Esci non la toglie, la toglie l'interruttore.
+
+Chi entra con nome e password li ritrova sulla pagina di accesso, sotto **Ricordati su questo computer**: un clic ed entra,
+la X lo dimentica. Anche qui la password è cifrata dal sistema.
+
+Note: l'app per Mac non è firmata da Apple, quindi dopo un aggiornamento il Mac può chiedere una volta la password del
+computer per il Portachiavi (scegli **Consenti sempre**). Sui computer senza Touch ID o Windows Hello resta l'accesso normale.
+Prove sul computer di sviluppo: `GENIO_PROVA_SBLOCCO=ok|annullato|errore` sostituisce Touch ID (ignorato nell'app installata).
+
 ## App per i tablet Android
 
 Il codice è nella cartella `android/` (Java, nessuna libreria oltre al lettore di QR di Google Play Services).

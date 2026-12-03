@@ -91,8 +91,12 @@ jobs:
           </dict></plist>
           PLIST
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/asc/AuthKey.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          # archivio SENZA firma: con la firma automatica ogni Mac nuovo di GitHub creava un certificato "Apple Development"
+          # e dopo una decina di build Apple diceva "maximum number of certificates". La firma la fa solo l'esportazione,
+          # con il certificato di distribuzione gestito da Apple nel cloud (nessun certificato nuovo nell'account).
           xcodebuild archive -project Genio.xcodeproj -scheme Genio -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Genio.xcarchive" CURRENT_PROJECT_VERSION=$BUILD $AUTH -quiet
+            -archivePath "$RUNNER_TEMP/Genio.xcarchive" CURRENT_PROJECT_VERSION=$BUILD \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Genio.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath "$RUNNER_TEMP/out" $AUTH
           ls -la "$RUNNER_TEMP/out"

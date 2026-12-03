@@ -63,7 +63,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .light
-        view.backgroundColor = .white
+        // all'apertura, finché Genio non disegna la sua schermata di avvio: il colore della Dashboard dell'ultima volta
+        // (scelto in Aspetto), non il bianco; alla prima apertura il blu notte di serie
+        let fondo = prefs.string(forKey: "fondo").flatMap(Self.coloreHex) ?? notte
+        view.backgroundColor = fondo
 
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // cookie della sessione conservati come in Safari
@@ -82,12 +85,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.allowsLinkPreview = false
         web.scrollView.contentInsetAdjustmentBehavior = .never // le zone sicure (notch, barra Home) le gestisce Genio
         web.isOpaque = false
-        web.backgroundColor = .white
+        web.backgroundColor = fondo
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         // striscia sotto l'ora e la batteria (notch / Dynamic Island) del colore della colonna di Genio:
         // la pagina parte sotto, così niente finisce coperto
-        barra.backgroundColor = notte
+        barra.backgroundColor = fondo
         barra.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(barra)
         NSLayoutConstraint.activate([
@@ -254,10 +257,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         errore.isHidden = true
         offriRestaCollegato(w.url)
-        // colore della colonna scelto in Aspetto (--night), per la striscia in alto
+        // la pagina ha il suo fondo: sotto torna il bianco di sempre (si vede solo tirando la pagina oltre il bordo)
+        view.backgroundColor = .white
+        w.backgroundColor = .white
+        // colore della colonna e della Dashboard scelto in Aspetto (--night): striscia in alto e fondo della prossima apertura
         w.evaluateJavaScript("getComputedStyle(document.documentElement).getPropertyValue('--night')") { [weak self] v, _ in
-            guard let self = self, let c = (v as? String).flatMap(Self.coloreHex) else { return }
+            guard let self = self, let s = v as? String, let c = Self.coloreHex(s) else { return }
             self.barra.backgroundColor = c
+            if s.trimmingCharacters(in: .whitespaces).count == 7 { self.prefs.set(s.trimmingCharacters(in: .whitespaces).lowercased(), forKey: "fondo") }
         }
     }
 

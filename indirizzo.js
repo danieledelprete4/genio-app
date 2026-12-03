@@ -38,4 +38,10 @@ function percorso(input) {
 }
 const paginaIniziale = (base, p) => (base ? `${base}${p && String(p).startsWith('/') && !String(p).startsWith('//') ? p : HUB}` : null);
 
-module.exports = { normalizeUrl, gemello, percorso, paginaIniziale };
+// fondo della finestra all'apertura: il colore della Dashboard letto dal sito l'ultima volta (--night), solo "#rrggbb";
+// alla prima apertura (o con un valore strano) il blu notte di serie, lo stesso della schermata di avvio di Genio
+const NOTTE = '#091f5b';
+const coloreHex = (v) => { const t = String(v == null ? '' : v).trim().toLowerCase(); return /^#[0-9a-f]{6}$/.test(t) ? t : null; };
+const fondoAvvio = (v) => coloreHex(v) || NOTTE;
+
+module.exports = { normalizeUrl, gemello, percorso, paginaIniziale, coloreHex, fondoAvvio };

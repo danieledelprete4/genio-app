@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
         ultimoStato = Avvisi.stato(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         radice = new FrameLayout(this);
-        radice.setBackgroundColor(Color.WHITE);
+        radice.setBackgroundColor(fondoAvvio());
         setContentView(radice);
         tuttoSchermo();
         creaWeb();
@@ -128,6 +128,23 @@ public class MainActivity extends Activity {
         if (v > 0 && v < WEBVIEW_MIN && !prefs.getBoolean("webview_ok", false)) { pagina("aggiorna.html", "v=" + v); return; }
         // prima di aprire Genio si guarda se c'è una versione nuova dell'app (al massimo 3 secondi)
         cercaAggiornamento(() -> apriSito(null));
+    }
+
+    // ---------- fondo dell'apertura ----------
+    // All'avvio, prima che arrivi la schermata di avvio di Genio, lo schermo ha il colore della Dashboard dell'ultima volta
+    // (non il bianco); alla prima apertura il blu notte di serie, lo stesso della schermata di avvio.
+    static final int NOTTE = 0xFF091F5B;
+
+    int fondoAvvio() {
+        String c = coloreHex(prefs.getString("fondo", null));
+        return c != null ? Color.parseColor(c) : NOTTE;
+    }
+
+    /** "#rrggbb" (anche tra virgolette o con spazi, come lo restituisce evaluateJavascript) -> "#rrggbb"; null per il resto */
+    static String coloreHex(String v) {
+        if (v == null) return null;
+        String t = v.replace("\"", "").trim().toLowerCase();
+        return t.matches("#[0-9a-f]{6}") ? t : null;
     }
 
     static final String HUB = "/hub"; // pannello di Genio: senza accesso mostra la schermata di accesso
@@ -184,7 +201,7 @@ public class MainActivity extends Activity {
     // ---------- il sito ----------
     private void creaWeb() {
         web = new WebView(this);
-        web.setBackgroundColor(Color.WHITE);
+        web.setBackgroundColor(fondoAvvio()); // finché Genio non disegna la sua schermata di avvio
         radice.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -227,6 +244,12 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView v, String url) {
             attuale = url;
+            v.setBackgroundColor(Color.WHITE); // la pagina ha il suo fondo: sotto resta il bianco di sempre
+            // colore della colonna e della Dashboard scelto in Aspetto (--night): fondo della prossima apertura
+            if (nelSito(url)) v.evaluateJavascript("getComputedStyle(document.documentElement).getPropertyValue('--night')", val -> {
+                String c = coloreHex(val);
+                if (c != null) prefs.edit().putString("fondo", c).apply();
+            });
             // nel sito: stampa con la stampa di Android e nome dei file scaricati con un link
             if (nelSito(url)) v.evaluateJavascript(
                 "(function(){if(window.__genioApp)return;window.__genioApp=1;"

@@ -85,6 +85,9 @@ jobs:
             if [ -z "$ID" ]; then echo "::error::Nel .p12 non c'è un certificato Developer ID Application con la sua chiave"; exit 1; fi
             {
               echo "CSC_NAME=$ID"
+              # electron-builder di serie non firma nelle pull request: qui sì, così la prova della PR è quella vera
+              # (i segreti arrivano solo alle PR di questo repository, mai a quelle da un fork)
+              echo "CSC_FOR_PULL_REQUEST=true"
               echo "CSC_KEYCHAIN=$KC"
               echo "APPLE_API_KEY=$RUNNER_TEMP/asc.p8"
               echo "APPLE_API_KEY_ID=$ASC_KEY_ID"

@@ -35,7 +35,7 @@ function writeConfig(patch) {
   try { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(next, null, 2)); } catch {}
   return next;
 }
-const { normalizeUrl, gemello, percorso, paginaIniziale } = require('./indirizzo');
+const { normalizeUrl, gemello, percorso, paginaIniziale, coloreHex, fondoAvvio } = require('./indirizzo');
 const baseUrl = () => normalizeUrl(readConfig().url);
 const sameSite = (url) => { try { return new URL(url).origin === baseUrl(); } catch { return false; } };
 // il sito rimanda alla versione con (o senza) "www." (es. genio.nexus -> www.genio.nexus): è lo stesso Genio,
@@ -74,7 +74,7 @@ function createWindow(nuova = null) {
   const b = readConfig().bounds || {};
   win = new BrowserWindow({
     width: b.width || 1280, height: b.height || 840, x: b.x, y: b.y,
-    minWidth: 380, minHeight: 500, title: NAME, backgroundColor: '#ffffff', show: false,
+    minWidth: 380, minHeight: 500, title: NAME, backgroundColor: fondoAvvio(readConfig().fondo), show: false, // colore della Dashboard dell'ultima volta
     autoHideMenuBar: !isMac,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
@@ -100,6 +100,14 @@ function createWindow(nuova = null) {
   // rimando del sito appena aperto (genio.nexus -> www.genio.nexus): l'indirizzo giusto si salva subito
   wc.on('did-navigate', (_e, url) => { seguiGemello(url); dopoNavigazione(url); });
   wc.on('did-navigate-in-page', (_e, url, isMain) => { if (isMain) dopoNavigazione(url); });
+  // colore della colonna e della Dashboard scelto in Aspetto (--night): fondo della finestra alla prossima apertura
+  wc.on('did-finish-load', () => {
+    if (!sameSite(wc.getURL())) return;
+    wc.executeJavaScript("getComputedStyle(document.documentElement).getPropertyValue('--night')").then((v) => {
+      const c = coloreHex(v);
+      if (c && c !== readConfig().fondo) writeConfig({ fondo: c });
+    }).catch(() => {});
+  });
   win.on('resize', adattaStrato);
   wc.setWindowOpenHandler(({ url }) => {
     seguiGemello(url);

@@ -1,7 +1,7 @@
 // Prove dell'indirizzo dell'app per computer: node --test test/
 const test = require('node:test');
 const assert = require('node:assert');
-const { normalizeUrl, gemello, percorso, paginaIniziale } = require('../indirizzo');
+const { normalizeUrl, gemello, percorso, paginaIniziale, coloreHex, fondoAvvio } = require('../indirizzo');
 
 test('tiene solo https://host', () => {
   assert.equal(normalizeUrl('genio.nexus/hub'), 'https://genio.nexus');
@@ -45,4 +45,10 @@ test('la pagina scritta si ricorda, senza pagina si apre /hub', () => {
   assert.equal(paginaIniziale('https://www.genio.nexus', '/pro'), 'https://www.genio.nexus/pro');
   assert.equal(paginaIniziale('https://www.genio.nexus', undefined), 'https://www.genio.nexus/hub');
   assert.equal(paginaIniziale('https://www.genio.nexus', '//altro.it'), 'https://www.genio.nexus/hub');
+});
+
+test('fondo all\'apertura: il colore della Dashboard ricordato, altrimenti il blu notte', () => {
+  assert.equal(coloreHex(' #133D2F '), '#133d2f');
+  assert.equal(fondoAvvio('#1b1b24'), '#1b1b24');
+  for (const v of [undefined, null, '', 'red', 'rgb(0,0,0)', '#12345', '#1234567', '#zzzzzz', '"><script>']) assert.equal(fondoAvvio(v), '#091f5b');
 });
